@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-image:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04-arm
     outputs:
       asset_name: ${{ steps.meta.outputs.asset_name }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
@@ -93,20 +93,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            binfmt-support \
             bmap-tools \
-            qemu-user-static \
             xz-utils
-
-      - name: Register qemu-aarch64 for binfmt_misc
-        run: |
-          qemu_static="$(command -v qemu-aarch64-static)"
-          sudo ln -sf "$qemu_static" /usr/local/bin/qemu-aarch64
-          sudo mount binfmt_misc -t binfmt_misc /proc/sys/fs/binfmt_misc || true
-          sudo update-binfmts --import qemu-aarch64 || true
-          sudo update-binfmts --enable qemu-aarch64 || true
-          test -f /proc/sys/fs/binfmt_misc/qemu-aarch64
-          cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 
       - name: Checkout pi-gen arm64
         uses: actions/checkout@v4
