@@ -76,7 +76,7 @@ class OverlayTests(unittest.TestCase):
         base.write_text('''/dts-v1/;
 / {
  compatible = "luckfox,lyra-zero-w", "rockchip,rk3506";
- pinctrl: pinctrl { pcfg_pull_none: none { bias-disable; }; };
+ pinctrl: pinctrl { gpio1: gpio@ff870000 { gpio-controller; #gpio-cells = <2>; }; pcfg_pull_none: none { bias-disable; }; };
  i2c@ff050000 { status = "disabled"; };
  spi@ff120000 { status = "disabled"; };
  sai1: sai { status = "disabled"; #sound-dai-cells = <0>; };
@@ -134,7 +134,7 @@ class OverlayTests(unittest.TestCase):
  #size-cells = <1>;
  clock-controller@ff9a0000 { phandle = <2>; };
  dma-controller@ff008000 { #dma-cells = <5>; phandle = <0x12>; };
- pinctrl { phandle = <0x40>; pcfg-pull-none { phandle = <0x41>; bias-disable; }; };
+ pinctrl { phandle = <0x40>; gpio@ff870000 { gpio-controller; #gpio-cells = <2>; phandle = <0x131>; }; pcfg-pull-none { phandle = <0x41>; bias-disable; }; };
  i2c@ff050000 { status = "disabled"; };
  spi@ff120000 { status = "disabled"; };
 };

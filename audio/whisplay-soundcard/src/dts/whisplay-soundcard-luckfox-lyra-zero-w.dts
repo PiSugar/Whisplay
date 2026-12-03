@@ -14,6 +14,14 @@
 	fragment@0 {
 		target-path = "/";
 		__overlay__ {
+			whisplay-hat-id {
+				compatible = "i2c-gpio";
+				/* ID_SD (pin 27), ID_SC (pin 28), open drain */
+				sda-gpios = <&gpio1 9 6>;
+				scl-gpios = <&gpio1 27 6>;
+				i2c-gpio,delay-us = <10>;
+			};
+
 			es8389_mclk: es8389-mclk {
 				compatible = "fixed-clock";
 				#clock-cells = <0>;

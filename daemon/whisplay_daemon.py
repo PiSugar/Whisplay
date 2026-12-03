@@ -50,6 +50,7 @@ from daemon_shared import (
 )
 from internal_apps import ExternalKeyboardReader, InternalAppManager
 from daemon_status import StatusPoller
+from hat_model import resolve_model
 from whisplay import WhisplayBoard
 
 
@@ -71,7 +72,7 @@ class WhisplayDaemon:
         self.running = True
         self.state_lock = threading.RLock()
         self.event_broadcaster = EventBroadcaster()
-        self.model = str(model).strip().lower()
+        self.model = resolve_model(model)
         self.joy_mode = self.model == WHISPLAY_JOY_MODEL
         self.board = WhisplayBoard(enable_joystick=self.joy_mode)
         self.desktop = DesktopRenderer(self.board, SCRIPT_DIR, joy_mode=self.joy_mode)
@@ -939,6 +940,7 @@ class WhisplayDaemon:
                     "ok": True,
                     "payload": {
                         "service": "whisplay-daemon",
+                        "model": self.model,
                         "screen": {
                             "width": SCREEN_WIDTH,
                             "height": SCREEN_HEIGHT,

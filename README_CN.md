@@ -49,7 +49,7 @@ sudo reboot
 
 **Buildroot / FIT 镜像** — 用厂商 SDK 构建统一声卡模块，将模块和 ALSA 配置加入 rootfs。使用仓库的 [overlay 合并脚本](audio/whisplay-soundcard/scripts/install-luckfox-overlay.sh) 将 [Lyra 设备树 overlay](audio/whisplay-soundcard/src/dts/whisplay-soundcard-luckfox-lyra-zero-w.dts) 合入板级 DTB，再重新打包启动镜像。
 
-原厂 Buildroot 上，Wi-Fi 配置持久化可用 `python3 script/luckfox_wifi_config.py`（以 root 运行）。AIC8800DC 蓝牙需要 BlueZ、厂商的 `aic_btusb.ko` 和[蓝牙启动脚本](script/luckfox_aic_bluetooth.sh)（安装为可执行的 `/etc/init.d/S99whisplay-aic-bt`）。使用 Whisplay Joy 时，将 daemon 的 `model` 设为 `whisplay-joy`，并在启动 daemon 前运行[摇杆上拉脚本](script/luckfox_joy_pullups.sh)。
+原厂 Buildroot 上，Wi-Fi 配置持久化可用 `python3 script/luckfox_wifi_config.py`（以 root 运行）。AIC8800DC 蓝牙需要 BlueZ、厂商的 `aic_btusb.ko` 和[蓝牙启动脚本](script/luckfox_aic_bluetooth.sh)（安装为可执行的 `/etc/init.d/S99whisplay-aic-bt`）。设备树中的 HAT ID 总线通过 `i2ctransfer` 读取 EEPROM。使用 Joy 时，在启动 daemon 前运行[摇杆上拉脚本](script/luckfox_joy_pullups.sh)。
 
 #### MangoPi MQ Quad（芒果派）兼容性
 
@@ -110,7 +110,7 @@ daemon 设置示例：
 ```json
 {
   "apps_dir": "~/.whisplay-daemon/app",
-  "model": "whisplay",
+  "model": "auto",
   "pisugar_home_button": "single",
   "autostart_app_id": ""
 }
@@ -119,7 +119,7 @@ daemon 设置示例：
 `autostart_app_id` 可填写 `~/.whisplay-daemon/app/` 中已注册 app 的 `app_id`，daemon
 每次启动时会自动启动该 app；保持为空字符串或省略该字段则停留在 daemon 桌面。
 
-Whisplay Joy 请把 `model` 设为 `whisplay-joy`。五轴按键映射为：S1/上
+默认的 `auto` 根据 PiSugar EEPROM 的产品 ID 识别型号（Joy 为 `0x0003`）。如需手动选择型号，在该设备的配置中显式设置 `model`。五轴按键映射为：S1/上
 （物理 pin 32，BCM12）、S2/右（pin 33，BCM13）、S4/下（pin 31，BCM6）、
 S3/左（pin 36，BCM16）、CENTER（pin 37，BCM26）。daemon 中上/下用于菜单
 滚动，右键或 CENTER 确认，左键返回；原 Whisplay 按钮也可单击确认。外部 app

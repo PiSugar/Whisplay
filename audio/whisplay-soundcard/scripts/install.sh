@@ -37,7 +37,7 @@ whisplay_hat_eeprom_present() {
     vendor="$(dt_string /proc/device-tree/hat/vendor || true)"
     product_id="$(dt_string /proc/device-tree/hat/product_id || true)"
 
-    [[ "${vendor,,}" == "pisugar" && "$product_id" == "0x0001" ]]
+    [[ "${vendor,,}" == "pisugar" && "$product_id" =~ ^0x000[123]$ ]]
 }
 
 whisplay_soundcard_in_live_dt() {

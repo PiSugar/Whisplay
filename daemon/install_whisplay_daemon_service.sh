@@ -84,13 +84,15 @@ configure_orangepi_device_access
 
 install -d -m 0755 "$APPS_DIR"
 
+if [[ ! -e "$SETTINGS_PATH" ]]; then
 cat > "$SETTINGS_PATH" <<EOF
 {
   "apps_dir": "$APPS_DIR",
-  "model": "whisplay",
+  "model": "auto",
   "autostart_app_id": ""
 }
 EOF
+fi
 
 if [ -d "$DEFAULT_APPS_SRC_DIR" ]; then
   for template_path in "$DEFAULT_APPS_SRC_DIR"/*.json; do

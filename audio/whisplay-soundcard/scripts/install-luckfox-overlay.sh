@@ -36,6 +36,7 @@ if [[ "$(fdtget -t s "$dtb" / model 2>/dev/null || true)" == "Luckfox Lyra Zero 
     if ! fdtget -p "$base" /__symbols__ >/dev/null 2>&1; then
         fdtput -c "$base" /__symbols__
     fi
+    ensure_stock_symbol gpio1 /pinctrl/gpio@ff870000
     ensure_stock_symbol pinctrl /pinctrl
     ensure_stock_symbol pcfg_pull_none /pinctrl/pcfg-pull-none
     if fdtget -t s "$base" /__symbols__ sai1 >/dev/null 2>&1 ||

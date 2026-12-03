@@ -49,7 +49,7 @@ sudo reboot
 
 **Buildroot / FIT images** — Build the unified sound module with the vendor SDK and include it and the ALSA configuration in the root filesystem. Use the [overlay installer](audio/whisplay-soundcard/scripts/install-luckfox-overlay.sh) to merge the [Lyra overlay](audio/whisplay-soundcard/src/dts/whisplay-soundcard-luckfox-lyra-zero-w.dts) into the board DTB, then repack the boot image.
 
-On stock Buildroot, run `python3 script/luckfox_wifi_config.py` as root to persist Wi-Fi settings. AIC8800DC Bluetooth requires BlueZ, the vendor’s `aic_btusb.ko`, and the [Bluetooth startup script](script/luckfox_aic_bluetooth.sh) installed as executable `/etc/init.d/S99whisplay-aic-bt`. For Whisplay Joy, set the daemon’s `model` to `whisplay-joy` and run the [joystick pull-up script](script/luckfox_joy_pullups.sh) before the daemon starts.
+On stock Buildroot, run `python3 script/luckfox_wifi_config.py` as root to persist Wi-Fi settings. AIC8800DC Bluetooth requires BlueZ, the vendor’s `aic_btusb.ko`, and the [Bluetooth startup script](script/luckfox_aic_bluetooth.sh) installed as executable `/etc/init.d/S99whisplay-aic-bt`. The HAT ID bus in the overlay uses `i2ctransfer` to read the EEPROM. For Joy, run the [joystick pull-up script](script/luckfox_joy_pullups.sh) before the daemon starts.
 
 #### MangoPi MQ Quad compatibility
 
@@ -111,7 +111,7 @@ Example daemon settings:
 ```json
 {
   "apps_dir": "~/.whisplay-daemon/app",
-  "model": "whisplay",
+  "model": "auto",
   "pisugar_home_button": "single",
   "autostart_app_id": ""
 }
@@ -121,7 +121,7 @@ Set `autostart_app_id` to the `app_id` of a registered entry in
 `~/.whisplay-daemon/app/` to launch it whenever the daemon starts. Leave it
 empty or omit it to keep showing the daemon desktop after boot.
 
-Set `model` to `whisplay-joy` for the Whisplay Joy board. Its five-way switch
+The default `auto` setting reads the PiSugar EEPROM product ID (Joy is `0x0003`). Set `model` explicitly to override automatic detection on an individual device. The Joy five-way switch
 uses S1/up (physical pin 32, BCM12), S2/right (pin 33, BCM13), S4/down
 (pin 31, BCM6), S3/left (pin 36, BCM16), and CENTER (pin 37, BCM26). Up/down
 scroll daemon menus, right or CENTER confirms, and left returns. The original Whisplay

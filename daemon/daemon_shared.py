@@ -4,6 +4,8 @@ import os
 
 from PIL import Image
 
+from hat_model import DEFAULT_MODEL, PRODUCT_MODELS, WHISPLAY_JOY_MODEL, resolve_model
+
 try:
     import numpy as np
 except ImportError:
@@ -37,9 +39,7 @@ DEFAULT_APP_LOG_PATH = os.path.join(DEFAULT_DAEMON_HOME, "daemon-app.log")
 STATUS_POLL_INTERVAL_SEC = 5.0
 DEFAULT_PISUGAR_HOME_BUTTON = "single"
 VALID_PISUGAR_HOME_BUTTONS = {"single", "double", "long", "none"}
-DEFAULT_MODEL = "whisplay"
-WHISPLAY_JOY_MODEL = "whisplay-joy"
-VALID_MODELS = {DEFAULT_MODEL, WHISPLAY_JOY_MODEL}
+VALID_MODELS = {DEFAULT_MODEL, *PRODUCT_MODELS.values()}
 
 
 def load_json_file(path: str) -> dict:
@@ -114,7 +114,7 @@ def resolve_runtime_config(args):
         "socket_path": DEFAULT_SOCKET_PATH,
         "apps_dir": apps_dir,
         "pisugar_home_button": pisugar_home_button,
-        "model": model,
+        "model": resolve_model(model),
         "autostart_app_id": autostart_app_id,
     }
 
