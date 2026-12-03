@@ -19,6 +19,12 @@ detect_platform() {
     compat="$(tr '\0' '\n' < /proc/device-tree/compatible 2>/dev/null || true)"
   fi
 
+  if [[ "${model,,}" == *"luckfox lyra zero w"* ]] || \
+     echo "$compat" | grep -Eqi 'luckfox[, -](lyra-zero-w|rk3506b-luckfox-lyra-zero-w)|luckfox-lyra-zero-w'; then
+    echo "luckfox_lyra_zero_w"
+    return 0
+  fi
+
   # The commonly used MQ Quad Orange Pi 3.0.8 image identifies itself as an
   # OrangePi Zero2. Its onboard RTL8723DS (SDIO device 024c:d723) provides the
   # reliable distinction from a real Zero2 before platform dispatch.
@@ -61,6 +67,9 @@ detect_platform() {
 
 platform="$(detect_platform || true)"
 case "$platform" in
+  luckfox_lyra_zero_w)
+    exec bash "$SCRIPT_DIR/script/install_luckfox_lyra_zero_w.sh" "$@"
+    ;;
   raspberry_pi)
     exec bash "$SCRIPT_DIR/script/install_raspberry_pi.sh" "$@"
     ;;
@@ -82,6 +91,7 @@ case "$platform" in
   *)
     echo "Unsupported or unknown platform."
     echo "Use one of these manually if needed:"
+    echo "  script/install_luckfox_lyra_zero_w.sh"
     echo "  script/install_raspberry_pi.sh"
     echo "  script/install_radxa_zero3w.sh"
     echo "  script/install_radxa_cubie_a7z.sh"

@@ -39,6 +39,8 @@ class WhisplayDaemonProxy:
         self.socket_path = socket_path
         self.button_press_callback = None
         self.button_release_callback = None
+        self.joystick_press_callback = None
+        self.joystick_release_callback = None
         self.exit_request_callback = None
         self.focus_revoked_callback = None
         self._button_down = False
@@ -168,14 +170,19 @@ class WhisplayDaemonProxy:
         )
 
     def draw_image(self, x, y, width, height, pixel_data):
-        if self._mmap is None:
+        framebuffer = self._mmap
+        if framebuffer is None:
             return
         frame_bytes = bytes(pixel_data if not isinstance(pixel_data, bytes) else pixel_data)
         row_bytes = width * 2
+        if x == 0 and row_bytes == self._fb_stride and len(frame_bytes) == row_bytes * height:
+            start = y * self._fb_stride
+            framebuffer[start:start + len(frame_bytes)] = frame_bytes
+            return
         for row in range(height):
             src = row * row_bytes
             dst = ((y + row) * self._fb_stride) + (x * 2)
-            self._mmap[dst:dst + row_bytes] = frame_bytes[src:src + row_bytes]
+            framebuffer[dst:dst + row_bytes] = frame_bytes[src:src + row_bytes]
 
     def fill_screen(self, color):
         if self._mmap is None:
@@ -194,6 +201,12 @@ class WhisplayDaemonProxy:
 
     def on_button_release(self, callback):
         self.button_release_callback = callback
+
+    def on_joystick_press(self, callback):
+        self.joystick_press_callback = callback
+
+    def on_joystick_release(self, callback):
+        self.joystick_release_callback = callback
 
     def on_exit_request(self, callback):
         self.exit_request_callback = callback
@@ -236,6 +249,16 @@ class WhisplayDaemonProxy:
                             self._button_down = False
                             if self.button_release_callback:
                                 self.button_release_callback()
+                        elif name == "joystick_pressed":
+                            if self.joystick_press_callback:
+                                self.joystick_press_callback(payload["direction"])
+                            elif (payload.get("direction") == "left"
+                                  and self.joystick_release_callback is None
+                                  and self.exit_request_callback):
+                                self.exit_request_callback()
+                        elif name == "joystick_released":
+                            if self.joystick_release_callback:
+                                self.joystick_release_callback(payload["direction"])
                         elif name == "app_exit_requested":
                             if self.exit_request_callback:
                                 self.exit_request_callback()

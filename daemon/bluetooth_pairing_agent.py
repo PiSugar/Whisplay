@@ -109,7 +109,7 @@ class BluetoothPairingAgent:
                         "requires_confirmation": True,
                     }
                 )
-                outer._decision_event.wait(timeout=30.0)
+                outer._decision_event.wait(timeout=50.0)
                 decision = outer._decision
                 outer._state_callback({"active": False})
                 if decision is True:
@@ -135,15 +135,12 @@ class BluetoothPairingAgent:
         )
         try:
             agent_manager.RegisterAgent(self.AGENT_PATH, "KeyboardDisplay")
-        except Exception:
-            pass
-        try:
             agent_manager.RequestDefaultAgent(self.AGENT_PATH)
-        except Exception:
-            pass
-        self._ready_event.set()
-
+        except dbus.DBusException as exc:
+            print(f"[WhisplayDaemon] BlueZ pairing agent unavailable: {exc}", flush=True)
+            self._ready_event.set()
+            return
         self._loop = GLib.MainLoop()
+        self._ready_event.set()
+        print("[WhisplayDaemon] BlueZ pairing agent registered", flush=True)
         self._loop.run()
-
-

@@ -1,0 +1,146 @@
+/*
+ * Whisplay HAT on Luckfox Lyra Zero W, RK3506 vendor Linux 6.1 BSP.
+ * Uses I2C1, SPI0 and SAI1. The installer prepares the stock symbol-less DTB.
+ * Pin source: https://wiki.luckfox.com/Luckfox-Lyra/Pinout/
+ * Numeric mux values follow vendor rk3506-pinctrl-rmio.dtsi, not mainline.
+ * The HAT provides its own codec MCLK; no MCLK is routed on the header.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "rockchip,rk3506";
+
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			es8389_mclk: es8389-mclk {
+				compatible = "fixed-clock";
+				#clock-cells = <0>;
+				clock-frequency = <24576000>;
+				clock-output-names = "es8389-mclk";
+			};
+
+			es8389_vddd: es8389-vddd {
+				compatible = "regulator-fixed";
+				regulator-name = "es8389-vddd";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+
+			es8389_vdda: es8389-vdda {
+				compatible = "regulator-fixed";
+				regulator-name = "es8389-vdda";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/i2c@ff050000";
+		__overlay__ {
+			status = "okay";
+			pinctrl-names = "default";
+			pinctrl-0 = <&whisplay_i2c1_pins>;
+			clock-frequency = <100000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			codec_es8389: whisplay@10 {
+				compatible = "pisugar,whisplay";
+				reg = <0x10>;
+				#sound-dai-cells = <0>;
+				clocks = <&es8389_mclk>;
+				clock-names = "mclk";
+				vddd-supply = <&es8389_vddd>;
+				vdda-supply = <&es8389_vdda>;
+				everest,mclk-src = /bits/ 8 <0x40>;
+			};
+
+			codec_wm8960: wm8960@1a {
+				compatible = "wlf,wm8960";
+				reg = <0x1a>;
+				#sound-dai-cells = <0>;
+				wlf,shared-lrclk;
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&sai1>;
+		__overlay__ {
+			status = "okay";
+			pinctrl-names = "default";
+			pinctrl-0 = <&whisplay_sai1_pins>;
+		};
+	};
+
+	fragment@3 {
+		target-path = "/";
+		__overlay__ {
+			sound {
+				compatible = "pisugar,whisplay-soundcard";
+				i2s-controller = <&sai1>;
+				whisplay,es8389-codec = <&codec_es8389>;
+				whisplay,es8389-mclk-fs = <512>;
+				whisplay,wm8960-codec = <&codec_wm8960>;
+				whisplay,wm8960-sysclk = <12288000>;
+				whisplay,wm8960-mclk-fs = <256>;
+				whisplay,no-continuous-clock;
+				status = "okay";
+			};
+		};
+	};
+
+	fragment@4 {
+		target = <&pinctrl>;
+		__overlay__ {
+			whisplay {
+				whisplay_i2c1_pins: i2c1-pins {
+					// PIN3 SDA=GPIO0_A0, PIN5 SCL=GPIO0_A1
+					rockchip,pins = <0 0 33 &pcfg_pull_none>,
+							<0 1 32 &pcfg_pull_none>;
+				};
+				whisplay_spi0_pins: spi0-pins {
+					// PIN23 CLK=B0, PIN19 MOSI=A6, PIN21 MISO=A7,
+					// PIN24 CS0=B2. Vendor RM_IO mux = function index + 15.
+					rockchip,pins = <0 8 82 &pcfg_pull_none>,
+							<0 6 83 &pcfg_pull_none>,
+							<0 7 84 &pcfg_pull_none>,
+							<0 10 85 &pcfg_pull_none>;
+				};
+				whisplay_sai1_pins: sai1-pins {
+					// PIN12 BCLK=GPIO0_B6, PIN35 LRCK=GPIO0_C0,
+					// PIN38 CPU SDI=GPIO0_C1, PIN40 CPU SDO=GPIO0_C2.
+					rockchip,pins = <0 14 75 &pcfg_pull_none>,
+							<0 16 76 &pcfg_pull_none>,
+							<0 17 77 &pcfg_pull_none>,
+							<0 18 78 &pcfg_pull_none>;
+				};
+			};
+		};
+	};
+
+	fragment@5 {
+		target-path = "/spi@ff120000";
+		__overlay__ {
+			status = "okay";
+			pinctrl-names = "default";
+			pinctrl-0 = <&whisplay_spi0_pins>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			num-cs = <1>;
+			spidev@0 {
+				compatible = "rockchip,spidev";
+				reg = <0>;
+				spi-max-frequency = <48000000>;
+				status = "okay";
+			};
+		};
+	};
+};

@@ -83,6 +83,7 @@ class DesktopRenderer:
 
     def _load_font(self, size: int):
         candidates = [
+            os.path.join(self.script_dir, "fonts", "DejaVuSans-Bold.ttf"),
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         ]

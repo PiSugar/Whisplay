@@ -19,7 +19,7 @@ RUNTIME_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "runtime"))
 if RUNTIME_DIR not in sys.path:
     sys.path.append(RUNTIME_DIR)
 
-from pillow_compat import draw_rounded_rectangle
+from pillow_compat import draw_rounded_rectangle, image_to_rgb565_bytes
 from whisplay_client import create_whisplay_hardware
 
 
@@ -103,7 +103,8 @@ class RunTestFlow:
         self._setup_mixer()
 
     def _load_font(self, size: int, bold: bool):
-        candidates = []
+        filename = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+        candidates = [os.path.join(SCRIPT_DIR, "..", "daemon", "fonts", filename)]
         if bold:
             candidates.extend(
                 [
@@ -244,17 +245,6 @@ class RunTestFlow:
             elif self.phase == "record_recording":
                 self._stop_recording()
 
-    def _rgb565_bytes(self, image: Image.Image) -> bytes:
-        rgb = image.convert("RGB")
-        output = bytearray()
-        for y in range(rgb.height):
-            for x in range(rgb.width):
-                r, g, b = rgb.getpixel((x, y))
-                value = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
-                output.append((value >> 8) & 0xFF)
-                output.append(value & 0xFF)
-        return bytes(output)
-
     def _wrap_text(self, draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -> list[str]:
         if not text:
             return [""]
@@ -364,7 +354,7 @@ class RunTestFlow:
                 draw.text((28, footer_y), line, fill=(150, 205, 255), font=footer_font)
                 footer_y += footer_line_height
 
-        return self._rgb565_bytes(image)
+        return image_to_rgb565_bytes(image)
 
     def _show_status(
         self,
@@ -406,7 +396,7 @@ class RunTestFlow:
                 img = img.resize((new_w, new_h))
                 offset = (new_h - screen_h) // 2
                 img = img.crop((0, offset, screen_w, offset + screen_h))
-            return self._rgb565_bytes(img)
+            return image_to_rgb565_bytes(img)
         except Exception as exc:
             print(f"Failed to load test image: {exc}")
             return None
@@ -452,7 +442,7 @@ class RunTestFlow:
             line_width = bbox[2] - bbox[0]
             draw.text((((width - line_width) // 2), start_y + index * line_height), line, fill=count_color, font=count_font)
 
-        self.board.draw_image(0, 0, width, height, self._rgb565_bytes(image))
+        self.board.draw_image(0, 0, width, height, image_to_rgb565_bytes(image))
 
     def _show_color_frame(self, color565: int, title: str, label: str):
         self.board.fill_screen(color565)
@@ -520,23 +510,6 @@ class RunTestFlow:
         self._record_error = None
         self._playback_error = None
         self.phase = "record_recording"
-        self.board.set_rgb(255, 0, 0)
-        self._show_status(
-            "Mic Test",
-            [
-                "Current test:",
-                "Recording from microphone.",
-                "",
-                "Keep holding the button.",
-                "Release to stop and play back.",
-            ],
-            accent=(220, 58, 58),
-            footer="Recording...",
-        )
-        self._record_thread = threading.Thread(target=self._record_worker, daemon=True)
-        self._record_thread.start()
-
-    def _record_worker(self):
         capture_device = self._alsa_capture_device()
         try:
             self._record_proc = subprocess.Popen(
@@ -556,13 +529,34 @@ class RunTestFlow:
                     str(MAX_RECORD_SEC),
                     RECORD_FILE_PATH,
                 ],
-                stdout=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
             )
-            self._record_proc.wait()
-        except Exception as exc:
+        except OSError as exc:
             self._record_error = str(exc)
-        finally:
+        self.board.set_rgb(255, 0, 0)
+        self._show_status(
+            "Mic Test",
+            [
+                "Current test:",
+                "Recording from microphone.",
+                "",
+                "Keep holding the button.",
+                "Release to stop and play back.",
+            ],
+            accent=(220, 58, 58),
+            footer="Recording...",
+        )
+        self._record_thread = threading.Thread(target=self._record_worker, daemon=True)
+        self._record_thread.start()
+
+    def _record_worker(self):
+        if self._record_proc is not None:
+            proc = self._record_proc
+            _, stderr = proc.communicate()
+            if proc.returncode and self.phase != "record_finishing":
+                self._record_error = stderr.decode(errors="replace").strip() or f"arecord exited {proc.returncode}"
+                print(f"Mic capture failed: {self._record_error}", flush=True)
             self._record_proc = None
 
         if not self.running:

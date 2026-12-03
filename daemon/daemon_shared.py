@@ -4,6 +4,11 @@ import os
 
 from PIL import Image
 
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
 
 SCREEN_WIDTH = 240
 SCREEN_HEIGHT = 280
@@ -130,27 +135,14 @@ def parse_args():
 
 
 def image_to_rgb565_bytes(image: Image.Image) -> bytes:
-    try:
-        import numpy as np
-        arr = np.asarray(image.convert("RGB"), dtype=np.uint16)
-        r = arr[:, :, 0]
-        g = arr[:, :, 1]
-        b = arr[:, :, 2]
-        rgb565 = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
-        return rgb565.astype(">u2").tobytes()
-    except ImportError:
-        pass
-    image = image.convert("RGB")
-    pixels = image.tobytes()
-    length = len(pixels) // 3
-    output = bytearray(length * 2)
-    for i in range(length):
-        off = i * 3
-        r, g, b = pixels[off], pixels[off + 1], pixels[off + 2]
-        rgb565 = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
-        output[i * 2] = (rgb565 >> 8) & 0xFF
-        output[i * 2 + 1] = rgb565 & 0xFF
-    return bytes(output)
+    if np is None:
+        from pillow_compat import image_to_rgb565_bytes as pack_rgb565
+        return pack_rgb565(image)
+
+    rgb = np.asarray(image.convert("RGB"), dtype=np.uint16)
+    red, green, blue = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    packed = ((red & 0xF8) << 8) | ((green & 0xFC) << 3) | (blue >> 3)
+    return packed.astype(">u2").tobytes()
 
 
 def calculate_luminance(color: tuple[int, int, int]) -> float:

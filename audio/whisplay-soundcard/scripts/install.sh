@@ -98,6 +98,12 @@ detect_platform() {
         compat="$(tr '\0' '\n' </proc/device-tree/compatible 2>/dev/null || true)"
     fi
 
+    if [[ "${model,,}" == *"luckfox lyra zero w"* ]] || \
+       echo "$compat" | grep -Eqi 'luckfox[, -](lyra-zero-w|rk3506b-luckfox-lyra-zero-w)|luckfox-lyra-zero-w'; then
+      echo "luckfox_lyra_zero_w"
+      return 0
+    fi
+
     # The MQ Quad Orange Pi 3.0.8 image reports OrangePi Zero2 in both model
     # and release metadata. Its onboard RTL8723DS identifies the real board.
     for sdio_device in /sys/bus/sdio/devices/*/device; do
@@ -307,7 +313,8 @@ ensure_wm8960_codec() {
     [[ "$PLATFORM" == "radxa_cubie_a7z" || \
        "$PLATFORM" == "orangepi_zero2w" || \
        "$PLATFORM" == "orangepi_zero3w" || \
-       "$PLATFORM" == "mangopi_mq_quad" ]] || return 0
+       "$PLATFORM" == "mangopi_mq_quad" || \
+       "$PLATFORM" == "luckfox_lyra_zero_w" ]] || return 0
 
     module_path="$(find "/lib/modules/$(uname -r)" -name 'snd-soc-wm8960.ko*' \
         -print -quit 2>/dev/null || true)"
@@ -383,6 +390,11 @@ install_overlay() {
     local boot_cfg
 
     case "$PLATFORM" in
+        luckfox_lyra_zero_w)
+            bash "$HERE/install-luckfox-overlay.sh" "$SRC/dts/whisplay-soundcard-luckfox-lyra-zero-w.dts"
+            mkdir -p /etc/modules-load.d
+            printf '%s\n' i2c-dev snd-soc-whisplay-soundcard > /etc/modules-load.d/whisplay-luckfox.conf
+            ;;
         raspberry_pi)
             dts="$SRC/dts/whisplay-soundcard.dts"
             dtbo="$SRC/dts/whisplay-soundcard.dtbo"
@@ -584,6 +596,14 @@ echo "Source: $ROOT"
 PLATFORM="${WHISPLAY_PLATFORM:-$(detect_platform)}"
 echo "Platform: $PLATFORM"
 echo
+
+if [[ "$PLATFORM" == "luckfox_lyra_zero_w" ]]; then
+    [[ -d "/lib/modules/$(uname -r)/build" ]] || {
+        echo "Install prepared headers matching the Luckfox BSP first." >&2
+        exit 1
+    }
+    bash "$HERE/install-luckfox-overlay.sh" "$SRC/dts/whisplay-soundcard-luckfox-lyra-zero-w.dts" --check
+fi
 
 echo "[1/8] Installing build dependencies ..."
 install_build_deps

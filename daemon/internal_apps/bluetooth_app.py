@@ -175,7 +175,9 @@ class BluetoothInternalApp:
             self.state.status = "Scanning Bluetooth..."
         self._mark_dirty()
 
-        self._run_command(["bluetoothctl", "power", "on"], timeout=8.0)
+        power = self._run_command(["bluetoothctl", "power", "on"], timeout=8.0)
+        if power.returncode or "no default controller" in power.stdout.lower():
+            raise RuntimeError("Bluetooth controller unavailable")
         scan_map = self._scan_devices() if force_scan else {}
         devices_out = self._run_command(["bluetoothctl", "devices"], timeout=8.0)
         devices = []
@@ -242,7 +244,7 @@ class BluetoothInternalApp:
 
     def _bind_new_device(self, device: BluetoothDevice) -> bool:
         try:
-            pair_result = self._run_command(["bluetoothctl", "pair", device.address], timeout=12.0)
+            pair_result = self._run_command(["bluetoothctl", "--timeout", "60", "pair", device.address], timeout=65.0)
             pair_output = (pair_result.stdout + pair_result.stderr).lower()
             if pair_result.returncode == 0 and "failed to pair" not in pair_output:
                 pass
@@ -251,13 +253,16 @@ class BluetoothInternalApp:
         except Exception:
             return False
 
-        self._run_command(["bluetoothctl", "connect", device.address], timeout=12.0)
-        self._run_command(["bluetoothctl", "trust", device.address], timeout=8.0)
-        try:
-            self._run_command(["bluetoothctl", "connect", device.address], timeout=12.0)
-        except Exception:
-            pass
-        return True
+        info = self._run_command(["bluetoothctl", "info", device.address], timeout=5.0)
+        if "Paired: yes" not in info.stdout:
+            return False
+        trust = self._run_command(["bluetoothctl", "trust", device.address], timeout=8.0)
+        if trust.returncode:
+            return False
+        if "Connected: yes" not in info.stdout:
+            self._run_command(["bluetoothctl", "connect", device.address], timeout=15.0)
+        info = self._run_command(["bluetoothctl", "info", device.address], timeout=5.0)
+        return all(field in info.stdout for field in ("Paired: yes", "Trusted: yes", "Connected: yes"))
 
     def _parse_device_lines(self, text: str) -> dict[str, str]:
         devices = {}

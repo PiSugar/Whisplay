@@ -1,6 +1,16 @@
 from __future__ import annotations
 
 
+def image_to_rgb565_bytes(image):
+    """Pack the two big-endian RGB565 bytes using Pillow's native band operations."""
+    from PIL import Image, ImageChops
+
+    r, g, b = image.convert("RGB").split()
+    high = ImageChops.add(r.point(lambda v: v & 0xf8), g.point(lambda v: v >> 5))
+    low = ImageChops.add(g.point(lambda v: (v & 0x1c) << 3), b.point(lambda v: v >> 3))
+    return Image.merge("LA", (high, low)).tobytes()
+
+
 def draw_rounded_rectangle(draw, bounds, radius, fill, outline=None, width=1):
     """Draw a rounded rectangle on Pillow versions before 8.2 as well."""
     if hasattr(draw, "rounded_rectangle"):

@@ -228,6 +228,12 @@ Recommended behavior:
 - `app_exit_requested`: stop audio, camera, background work, save state if needed, release focus, exit
 - `app_focus_revoked`: stop drawing immediately and consider the framebuffer invalid
 
+On Whisplay Joy, a foreground external app also receives `joystick_pressed`
+and `joystick_released`. The payload includes `app_id` and a `direction` of
+`up`, `right`, `down`, `left`, or `center`. The Python SDK exposes
+`on_joystick_press(callback)` and `on_joystick_release(callback)`. Both callbacks
+receive the direction string. If an app registers an exit callback and neither joystick callback, the Python SDK invokes the exit callback on a left press.
+
 ## Framebuffer Contract
 
 V1 framebuffer layout:

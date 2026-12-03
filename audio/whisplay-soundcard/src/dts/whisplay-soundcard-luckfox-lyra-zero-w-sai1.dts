@@ -1,0 +1,30 @@
+/* SAI1 controller omitted from the stock Lyra Zero W Buildroot DTB. */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			sai1: sai@ff310000 {
+				compatible = "rockchip,rk3506-sai", "rockchip,sai-v1";
+				reg = <0xff310000 0x1000>;
+				interrupts = <0 51 4>;
+				/* MCLK_SAI1, HCLK_SAI1 in the RK3506 vendor BSP. */
+				clocks = <&cru 159>, <&cru 160>;
+				clock-names = "mclk", "hclk";
+				dmas = <&dmac1 3 0xff2880a4 0x04000000 0 0>,
+				       <&dmac1 2 0xff2880a4 0x02000000 0 0>;
+				dma-names = "tx", "rx";
+				/* SRST_M_SAI1, SRST_H_SAI1. */
+				resets = <&cru 226>, <&cru 227>;
+				reset-names = "m", "h";
+				#sound-dai-cells = <0>;
+				status = "disabled";
+			};
+		};
+	};
+};

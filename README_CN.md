@@ -11,6 +11,7 @@
 - [Orange Pi Zero 2W](http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-Zero-2W.html)（H618；官方 Debian Bookworm 1.0.2 / Linux 6.1.31）
 - [MangoPi MQ Quad](https://linux-sunxi.org/MangoPi_MQ-Quad)（全志 H616；已在 Orange Pi OS 3.0.8 / Linux `5.16.17-sun50iw9`、ES8389 和 V1 WM8960 上验证）
 - [Orange Pi Zero 3W](http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-Zero-3W.html)（Allwinner A733；官方 Debian Bookworm 1.0.0 / Linux 6.6.98）
+- [Luckfox Lyra Zero W](https://wiki.luckfox.com/Luckfox-Lyra-Zero-W/)（RK3506B，厂商 Linux 6.1）
 - [Radxa ZERO 3W](https://radxa.com/products/zeros/zero3w/) (RK3566)
 - [Radxa Cubie A7Z](https://radxa.com/products/cubie/a7z/) (Allwinner A733)
 
@@ -36,6 +37,19 @@ sudo reboot
 ```
 
 如果 Raspberry Pi 启动时检测到已烧录的 PiSugar Whisplay HAT EEPROM，安装脚本会让 EEPROM 负责自动加载 `whisplay-soundcard` overlay，并移除旧安装遗留的手动 `dtoverlay=whisplay-soundcard` 配置。
+
+#### Luckfox Lyra Zero W
+
+**Ubuntu / Debian** — 安装与当前厂商内核匹配的 BSP 头文件（`/lib/modules/$(uname -r)/build`），并将下方路径替换为 U-Boot 实际加载的独立 DTB。
+
+```bash
+sudo WHISPLAY_DTB=/path/to/board.dtb bash install_driver.sh
+sudo reboot
+```
+
+**Buildroot / FIT 镜像** — 用厂商 SDK 构建统一声卡模块，将模块和 ALSA 配置加入 rootfs。使用仓库的 [overlay 合并脚本](audio/whisplay-soundcard/scripts/install-luckfox-overlay.sh) 将 [Lyra 设备树 overlay](audio/whisplay-soundcard/src/dts/whisplay-soundcard-luckfox-lyra-zero-w.dts) 合入板级 DTB，再重新打包启动镜像。
+
+原厂 Buildroot 上，Wi-Fi 配置持久化可用 `python3 script/luckfox_wifi_config.py`（以 root 运行）。AIC8800DC 蓝牙需要 BlueZ、厂商的 `aic_btusb.ko` 和[蓝牙启动脚本](script/luckfox_aic_bluetooth.sh)（安装为可执行的 `/etc/init.d/S99whisplay-aic-bt`）。使用 Whisplay Joy 时，将 daemon 的 `model` 设为 `whisplay-joy`，并在启动 daemon 前运行[摇杆上拉脚本](script/luckfox_joy_pullups.sh)。
 
 #### MangoPi MQ Quad（芒果派）兼容性
 
@@ -107,9 +121,9 @@ daemon 设置示例：
 
 Whisplay Joy 请把 `model` 设为 `whisplay-joy`。五轴按键映射为：S1/上
 （物理 pin 32，BCM12）、S2/右（pin 33，BCM13）、S4/下（pin 31，BCM6）、
-S3/左（pin 29，BCM5）、CENTER（pin 37，BCM26）。daemon 中上/下用于菜单
+S3/左（pin 36，BCM16）、CENTER（pin 37，BCM26）。daemon 中上/下用于菜单
 滚动，右键或 CENTER 确认，左键返回；原 Whisplay 按钮也可单击确认。外部 app
-获得前台后 daemon 会忽略五轴输入，返回 daemon 后自动恢复。
+获得前台后可订阅五轴按下和松开事件，退出后恢复桌面导航。
 
 `pisugar_home_button` 用于控制 PiSugar 的哪个按键事件会触发“从前台 app 返回 daemon 首页”。支持 `single`、`double`、`long`、`none`，默认值为 `single`。检测到 PiSugar3（I²C bus 1、地址 `0x57`）时，daemon 会直接读取 `0x02` 寄存器的电源键状态，以电源键单击返回首页，不再占用 PiSugar 自定义按钮的单击事件；设为 `none` 仍可关闭此功能。
 
@@ -162,7 +176,7 @@ tail -f ~/.whisplay-daemon/daemon-app.log
   * **安装结果**: 安装脚本会写入 `~/.whisplay-daemon/settings.json`，并把默认示例 app 的 JSON 同步到 `~/.whisplay-daemon/app/`
 #### 2. 统一声卡驱动
 
-  * **来源**: Raspberry Pi、Orange Pi Zero 2W/3W、MangoPi MQ Quad、Radxa ZERO 3W 和 Radxa Cubie A7Z 均使用本工程内置的统一 Whisplay 声卡驱动 `audio/whisplay-soundcard/`，兼容 WM8960 和 ES8389 两种 codec 变体。
+  * 所有支持平台共用 `audio/whisplay-soundcard/` 中的 Whisplay 声卡驱动，支持 WM8960 和 ES8389。
 
   * **旧版驱动**: 旧版驱动位于 `support/wm8960` 分支。如有需要，可以先检出该分支再进行安装。
 
@@ -172,6 +186,7 @@ tail -f ~/.whisplay-daemon/daemon-app.log
     - **Orange Pi Zero 2W**: 运行 `script/install_orangepi_zero2w.sh`
     - **Orange Pi Zero 3W**: 运行 `script/install_orangepi_zero3w.sh`
     - **MangoPi MQ Quad**: 运行 `script/install_mangopi_mq_quad.sh`
+    - [Luckfox Lyra Zero W 安装说明](#luckfox-lyra-zero-w)
     - **Radxa ZERO 3W**: 运行 `script/install_radxa_zero3w.sh`
     - **Radxa Cubie A7Z**: 运行 `script/install_radxa_cubie_a7z.sh`
 
@@ -278,6 +293,7 @@ tail -f ~/.whisplay-daemon/daemon-app.log
 
 **注意：本软件目前支持：**
 - **Raspberry Pi**: 官方 full 版本操作系统
+- **Luckfox Lyra Zero W**：厂商 Linux 6.1（RK3506B）
 - **Radxa ZERO 3W**: Debian 12 (bookworm) 官方镜像
 - **Radxa Cubie A7Z**: Debian 11 (bullseye) 官方镜像
 

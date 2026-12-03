@@ -12,7 +12,7 @@ import time
 import wave
 from dataclasses import dataclass
 
-import pygame
+from game_audio import GameAudio
 from PIL import Image, ImageDraw, ImageFont
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -215,11 +215,10 @@ def synthesize_tone(path: str, frequency: float, duration_sec: float, volume: fl
 class SoundEffects:
     def __init__(self):
         self.enabled = False
-        self.sounds: dict[str, pygame.mixer.Sound] = {}
+        self.audio = None
         try:
             setup_audio_mixer()
-            pygame.mixer.pre_init(22050, size=-16, channels=1)
-            pygame.mixer.init()
+            self.audio = GameAudio()
             self.enabled = True
             self._load()
         except Exception as exc:
@@ -229,7 +228,7 @@ class SoundEffects:
     def _make_sound(self, name: str, frequency: float, duration_sec: float, volume: float, shape: str = "sine"):
         path = os.path.join(tempfile.gettempdir(), f"whisplay-{name}.wav")
         synthesize_tone(path, frequency, duration_sec, volume, shape=shape)
-        self.sounds[name] = pygame.mixer.Sound(path)
+        self.audio.load(name, path)
 
     def _load(self):
         self._make_sound("flap", 760, 0.08, 0.45, "square")
@@ -238,15 +237,12 @@ class SoundEffects:
         self._make_sound("start", 520, 0.10, 0.30, "sine")
 
     def play(self, name: str):
-        if self.enabled and name in self.sounds:
-            self.sounds[name].play()
+        if self.enabled:
+            self.audio.play(name)
 
     def cleanup(self):
-        if self.enabled:
-            try:
-                pygame.mixer.quit()
-            except Exception:
-                pass
+        if self.audio is not None:
+            self.audio.cleanup()
 
 
 @dataclass

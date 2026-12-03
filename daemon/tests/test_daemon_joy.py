@@ -35,7 +35,7 @@ class JoyConfigTests(unittest.TestCase):
     def test_physical_switch_direction_mapping(self):
         self.assertEqual(
             WhisplayBoard.JOYSTICK_PINS,
-            {"up": 32, "right": 33, "down": 31, "left": 29, "center": 37},
+            {"up": 32, "right": 33, "down": 31, "left": 36, "center": 37},
         )
 
     def test_loads_whisplay_joy_model(self):
@@ -84,12 +84,23 @@ class JoyInteractionTests(unittest.TestCase):
         daemon._on_joystick_released("center")
         self.assertEqual(daemon.actions, ["submit"])
 
-    def test_external_app_pauses_joy_input(self):
+    def test_external_app_receives_joy_input_without_navigating(self):
         daemon = self.make_daemon()
         daemon.foreground_app_id = "external-app"
-        for direction in ("up", "right", "down", "left", "center"):
+        events = []
+        daemon.event_broadcaster.broadcast = (
+            lambda event, payload, *, app_id: events.append((event, payload, app_id))
+        )
+        directions = ("up", "right", "down", "left", "center")
+        for direction in directions:
             daemon._on_joystick_pressed(direction)
+            daemon._on_joystick_released(direction)
         self.assertEqual(daemon.actions, [])
+        self.assertEqual(events, [
+            (event, {"app_id": "external-app", "direction": direction}, "external-app")
+            for direction in directions
+            for event in ("joystick_pressed", "joystick_released")
+        ])
 
     def test_all_directions_navigate_wifi_screen_keyboard(self):
         daemon = self.make_daemon()

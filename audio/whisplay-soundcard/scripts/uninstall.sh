@@ -13,6 +13,11 @@ echo " Whisplay Sound Card Uninstaller"
 echo "===================================="
 
 rm -f /etc/modprobe.d/whisplay-calib.conf
+rm -f /etc/modules-load.d/whisplay-luckfox.conf
+if [[ -n "${WHISPLAY_DTB:-}" && -f "${WHISPLAY_DTB}.whisplay-backup" ]]; then
+    echo "Luckfox boot DTB backup retained: ${WHISPLAY_DTB}.whisplay-backup"
+    echo "Restore it manually before rebooting to remove the Luckfox overlay."
+fi
 
 systemctl disable --now whisplay-soundcard-warmup.service >/dev/null 2>&1 || true
 systemctl disable --now whisplay-soundcard-a7z-recover.service >/dev/null 2>&1 || true

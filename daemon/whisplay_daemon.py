@@ -164,6 +164,7 @@ class WhisplayDaemon:
             if self._screen_locked:
                 return
             if self.foreground_app_id and not self.internal_apps.is_internal_app(self.foreground_app_id):
+                self._broadcast_joystick("joystick_pressed", direction)
                 return
             if self.foreground_app_id and self.internal_apps.text_input_active():
                 keyboard_action = {
@@ -193,9 +194,19 @@ class WhisplayDaemon:
         self._handle_keyboard_action(action)
 
     def _on_joystick_released(self, direction: str):
-        # Navigation is edge-triggered on press. Releases are intentionally
-        # ignored, and all Joy input is paused while an external app owns focus.
-        return
+        with self.state_lock:
+            if (
+                not self._screen_locked
+                and self.foreground_app_id
+                and not self.internal_apps.is_internal_app(self.foreground_app_id)
+            ):
+                self._broadcast_joystick("joystick_released", direction)
+
+    def _broadcast_joystick(self, event: str, direction: str):
+        app_id = self.foreground_app_id
+        self.event_broadcaster.broadcast(
+            event, {"app_id": app_id, "direction": direction}, app_id=app_id
+        )
 
     def _normalize_priority(self, value) -> int:
         try:
@@ -764,6 +775,7 @@ class WhisplayDaemon:
     def _render_loop(self):
         interval = 1.0 / RENDER_FPS
         while self.running:
+            frame_started = time.monotonic()
             frame = None
             app_id = None
             framebuffer = None
@@ -776,7 +788,7 @@ class WhisplayDaemon:
                     frame = framebuffer.read(FRAMEBUFFER_SIZE)
             if frame is not None:
                 self._commit_foreground_frame(app_id, framebuffer, frame)
-            time.sleep(interval)
+            time.sleep(max(0.001, interval - (time.monotonic() - frame_started)))
 
     def _commit_foreground_frame(self, app_id, framebuffer, frame: bytes):
         # Focus may have been released after the framebuffer was read.

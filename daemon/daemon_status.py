@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from daemon_pisugar import PiSugarManager
 
 
@@ -28,7 +30,21 @@ class StatusPoller:
             except ValueError:
                 continue
             if quality <= 0:
-                continue
+                # AIC8800 reports zero link quality even while associated.
+                try:
+                    rssi = float(parts[3].rstrip("."))
+                    if not -127 < rssi < 0:
+                        continue
+                    carrier = Path("/sys/class/net") / parts[0].rstrip(":") / "carrier"
+                    if carrier.read_text().strip() != "1":
+                        continue
+                except (IndexError, ValueError, OSError):
+                    continue
+                if rssi >= -60:
+                    return 3
+                if rssi >= -75:
+                    return 2
+                return 1
             if quality >= 55:
                 return 3
             if quality >= 35:

@@ -63,11 +63,6 @@ if [ -z "$SYSTEMCTL_BIN" ]; then
   exit 1
 fi
 
-echo "Ensuring python3-numpy is installed (for fast RGB565 conversion)..."
-if ! "$PYTHON_BIN" -c "import numpy" 2>/dev/null; then
-  sudo apt-get install -y python3-numpy || echo "Warning: failed to install python3-numpy, falling back to pure-Python RGB565"
-fi
-
 echo "Ensuring python3-smbus is installed (for PiSugar 3 power-button detection)..."
 if ! "$PYTHON_BIN" -c "import smbus" 2>/dev/null; then
   sudo apt-get install -y python3-smbus || echo "Warning: failed to install python3-smbus; PiSugar 3 power-button detection will be unavailable"

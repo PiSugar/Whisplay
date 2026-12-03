@@ -11,6 +11,7 @@ This project provides comprehensive driver support for the **PiSugar Whisplay Ha
 - [Orange Pi Zero 2W](http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-Zero-2W.html) (H618; official Debian Bookworm 1.0.2 / Linux 6.1.31)
 - [MangoPi MQ Quad](https://linux-sunxi.org/MangoPi_MQ-Quad) (Allwinner H616; tested on Orange Pi OS 3.0.8 / Linux `5.16.17-sun50iw9` with ES8389 and V1 WM8960)
 - [Orange Pi Zero 3W](http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-Zero-3W.html) (Allwinner A733; official Debian Bookworm 1.0.0 / Linux 6.6.98)
+- [Luckfox Lyra Zero W](https://wiki.luckfox.com/Luckfox-Lyra-Zero-W/) (RK3506B, vendor Linux 6.1)
 - [Radxa ZERO 3W](https://radxa.com/products/zeros/zero3w/) (RK3566)
 - [Radxa Cubie A7Z](https://radxa.com/products/cubie/a7z/) (Allwinner A733)
 
@@ -36,6 +37,19 @@ sudo reboot
 ```
 
 When Raspberry Pi boots with a programmed PiSugar Whisplay HAT EEPROM, the installer leaves `whisplay-soundcard` overlay loading to the EEPROM and removes any legacy manual `dtoverlay=whisplay-soundcard` config.
+
+#### Luckfox Lyra Zero W
+
+**Ubuntu / Debian** — Install BSP headers matching the running vendor kernel at `/lib/modules/$(uname -r)/build`. Replace the path below with the standalone DTB loaded by U-Boot.
+
+```bash
+sudo WHISPLAY_DTB=/path/to/board.dtb bash install_driver.sh
+sudo reboot
+```
+
+**Buildroot / FIT images** — Build the unified sound module with the vendor SDK and include it and the ALSA configuration in the root filesystem. Use the [overlay installer](audio/whisplay-soundcard/scripts/install-luckfox-overlay.sh) to merge the [Lyra overlay](audio/whisplay-soundcard/src/dts/whisplay-soundcard-luckfox-lyra-zero-w.dts) into the board DTB, then repack the boot image.
+
+On stock Buildroot, run `python3 script/luckfox_wifi_config.py` as root to persist Wi-Fi settings. AIC8800DC Bluetooth requires BlueZ, the vendor’s `aic_btusb.ko`, and the [Bluetooth startup script](script/luckfox_aic_bluetooth.sh) installed as executable `/etc/init.d/S99whisplay-aic-bt`. For Whisplay Joy, set the daemon’s `model` to `whisplay-joy` and run the [joystick pull-up script](script/luckfox_joy_pullups.sh) before the daemon starts.
 
 #### MangoPi MQ Quad compatibility
 
@@ -109,7 +123,7 @@ empty or omit it to keep showing the daemon desktop after boot.
 
 Set `model` to `whisplay-joy` for the Whisplay Joy board. Its five-way switch
 uses S1/up (physical pin 32, BCM12), S2/right (pin 33, BCM13), S4/down
-(pin 31, BCM6), S3/left (pin 29, BCM5), and CENTER (pin 37, BCM26). Up/down
+(pin 31, BCM6), S3/left (pin 36, BCM16), and CENTER (pin 37, BCM26). Up/down
 scroll daemon menus, right or CENTER confirms, and left returns. The original Whisplay
 button also confirms with a normal click. Joy input is ignored while an external
 app owns the foreground and resumes when the daemon regains focus.
@@ -169,7 +183,7 @@ The repo root is organized by responsibility:
   * **Install result**: the installer writes `~/.whisplay-daemon/settings.json` and seeds the default example app JSON files into `~/.whisplay-daemon/app/`
 #### 2. Unified Audio Driver
 
-  * **Source**: Raspberry Pi, Orange Pi Zero 2W/3W, MangoPi MQ Quad, Radxa ZERO 3W, and Radxa Cubie A7Z use the bundled unified Whisplay sound card driver in `audio/whisplay-soundcard/`, compatible with WM8960 and ES8389 codec variants.
+  * All supported platforms use the unified Whisplay sound driver in `audio/whisplay-soundcard/` for WM8960 and ES8389.
 
   * **Legacy driver**: Older driver support is kept on the `support/wm8960` branch. If you need the legacy driver, check out that branch before installing.
 
@@ -179,6 +193,7 @@ The repo root is organized by responsibility:
     - **Orange Pi Zero 2W**: Run `script/install_orangepi_zero2w.sh`
     - **Orange Pi Zero 3W**: Run `script/install_orangepi_zero3w.sh`
     - **MangoPi MQ Quad**: Run `script/install_mangopi_mq_quad.sh`
+    - [Luckfox Lyra Zero W installation](#luckfox-lyra-zero-w)
     - **Radxa ZERO 3W**: Run `script/install_radxa_zero3w.sh`
     - **Radxa Cubie A7Z**: Run `script/install_radxa_cubie_a7z.sh`
 
@@ -276,6 +291,7 @@ The `example` directory contains 4 end-user demo programs. If you are using whis
 
 **Note: This software currently supports:**
 - **Raspberry Pi**: Official full version of the operating system
+- **Luckfox Lyra Zero W** — vendor Linux 6.1 (RK3506B)
 - **Radxa ZERO 3W**: Debian 12 (bookworm) official image
 - **Radxa Cubie A7Z**: Debian 11 (bullseye) official image
 

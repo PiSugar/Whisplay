@@ -228,6 +228,12 @@ app 级订阅的 payload：
 - `app_exit_requested`：停止音频、相机、后台任务，必要时保存状态，然后释放前台并退出
 - `app_focus_revoked`：立即停止绘制，并视 framebuffer 为失效
 
+在 Whisplay Joy 上，前台外部 app 还会收到 `joystick_pressed` 和
+`joystick_released`。事件 payload 包含 `app_id` 和 `direction`，后者为
+`up`、`right`、`down`、`left` 或 `center`。Python SDK 提供
+`on_joystick_press(callback)` 和 `on_joystick_release(callback)`，
+回调接收该方向字符串。仅注册退出回调、未注册摇杆按下或松开回调的应用，左拨时由 Python SDK 调用退出回调。
+
 ## Framebuffer 约定
 
 V1 的 framebuffer 布局如下：

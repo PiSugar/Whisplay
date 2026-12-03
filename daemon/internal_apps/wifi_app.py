@@ -1,7 +1,10 @@
+import os
+import shutil
 import time
 from dataclasses import dataclass, field
 
 from daemon_models import AppRecord
+from . import supplicant
 
 
 WIFI_APP_ID = "whisplay-wifi"
@@ -76,6 +79,10 @@ class WifiInternalApp:
         self._spawn_worker = spawn_worker
         self._request_exit = request_exit
         self.state = WifiViewState()
+
+    @property
+    def _standalone(self):
+        return not shutil.which("nmcli") and os.path.exists(supplicant.CONTROL)
 
     def builtin_app(self) -> AppRecord:
         return AppRecord(
@@ -358,6 +365,21 @@ class WifiInternalApp:
             self.state.busy = True
             self.state.status = "Scanning WiFi..."
         self._mark_dirty()
+        if self._standalone:
+            networks = [WifiNetwork(**row) for row in supplicant.scan()]
+        else:
+            networks = self._nmcli_networks()
+        networks.sort(key=lambda item: ((not item.active), -item.signal, item.ssid.lower()))
+        networks = networks[:10]
+        with self._lock:
+            self.state.networks = networks
+            self.state.selected_index = min(self.state.selected_index, len(networks) + 1)
+            self.state.busy = False
+            self.state.last_refresh_at = time.time()
+            self.state.status = "No WiFi networks found" if not networks else "Long press to connect"
+        self._mark_dirty()
+
+    def _nmcli_networks(self):
         result = self._run_command(
             [
                 "nmcli",
@@ -409,15 +431,7 @@ class WifiInternalApp:
                 if network.active:
                     network.ipv4 = connected_ipv4
                     break
-        networks.sort(key=lambda item: ((not item.active), -item.signal, item.ssid.lower()))
-        networks = networks[:10]
-        with self._lock:
-            self.state.networks = networks
-            self.state.selected_index = min(self.state.selected_index, len(networks) + 1)
-            self.state.busy = False
-            self.state.last_refresh_at = time.time()
-            self.state.status = "No WiFi networks found" if not networks else "Long press to connect"
-        self._mark_dirty()
+        return networks
 
     def _split_escaped_fields(self, line: str, expected_parts: int, separator: str) -> list[str]:
         parts = []
@@ -440,11 +454,18 @@ class WifiInternalApp:
         return parts
 
     def _connect(self, ssid: str, password: str):
-        args = ["nmcli", "device", "wifi", "connect", ssid]
-        if password:
-            args.extend(["password", password])
-        result = self._run_command(args, timeout=45.0)
-        status = f"Connected {ssid}" if result.returncode == 0 else f"Failed to connect {ssid}"
+        if self._standalone:
+            with self._lock:
+                security = next(n.security for n in self.state.networks if n.ssid == ssid)
+                self.state.password_buffer = ""
+            supplicant.connect(ssid, security, password)
+            status = f"Connected {ssid}"
+        else:
+            args = ["nmcli", "device", "wifi", "connect", ssid]
+            if password:
+                args.extend(["password", password])
+            result = self._run_command(args, timeout=45.0)
+            status = f"Connected {ssid}" if result.returncode == 0 else f"Failed to connect {ssid}"
         with self._lock:
             self.state.busy = False
             self.state.status = status
