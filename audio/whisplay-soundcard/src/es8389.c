@@ -595,7 +595,31 @@ int es8389_prepare_clocked(struct snd_soc_dai *dai,
 	return 0;
 }
 
+/* Only these rates in coeff_div match the fixed 24.576 MHz HAT clock
+ * within the DAI's 8-96 kHz range. Let ALSA plug resample other rates
+ * before hw_params instead of rejecting them after negotiation.
+ */
+static int es8389_startup(struct snd_pcm_substream *substream,
+			  struct snd_soc_dai *dai)
+{
+	static const unsigned int rates[] = { 8000, 16000, 48000, 96000 };
+	static const struct snd_pcm_hw_constraint_list fixed_rates = {
+		.count = ARRAY_SIZE(rates),
+		.list = rates,
+	};
+	struct snd_soc_component *component = dai->component;
+	struct es8389_priv *es8389 = snd_soc_component_get_drvdata(component);
+
+	if (es8389->sysclk != 24576000 || es8389->mclk_src == ES8389_SCLK_PIN ||
+	    device_property_present(component->card->dev, "whisplay,es8389-mclk-fs"))
+		return 0;
+
+	return snd_pcm_hw_constraint_list(substream->runtime, 0,
+					  SNDRV_PCM_HW_PARAM_RATE, &fixed_rates);
+}
+
 static const struct snd_soc_dai_ops es8389_ops = {
+	.startup = es8389_startup,
 	.hw_params = es8389_pcm_hw_params,
 	.set_fmt = es8389_set_dai_fmt,
 	.set_sysclk = es8389_set_dai_sysclk,

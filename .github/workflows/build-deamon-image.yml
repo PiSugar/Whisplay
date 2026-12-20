@@ -226,6 +226,7 @@ jobs:
           sudo grep -qxF 'kernel=u-boot-whisplay-rpi-arm64.bin' /mnt/whisplay-boot/config.txt
           sudo grep -qxF 'dtoverlay=whisplay-soundcard' /mnt/whisplay-boot/config.txt
           sudo grep -q 'whisplaysound' /mnt/whisplay-root/etc/asound.conf
+          sudo cmp "$GITHUB_WORKSPACE/audio/whisplay-soundcard/configs/asound.conf" /mnt/whisplay-root/etc/asound.conf
           sudo grep -Eq '^SupplementaryGroups=.*[[:space:]]netdev([[:space:]]|$)' /mnt/whisplay-root/etc/systemd/system/whisplay-daemon.service
 
           test -L /mnt/whisplay-root/etc/systemd/system/multi-user.target.wants/whisplay-daemon.service
