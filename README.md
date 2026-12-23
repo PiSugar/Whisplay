@@ -239,3 +239,24 @@ The `example` directory contains 4 end-user demo programs. If you are using whis
 | [whisplay-lumon-mdr-ui](https://github.com/PiSugar/whisplay-lumon-mdr-ui) | PiSugar | Tiny Lumon MDR device implementation |
 | [pizero-openclaw](https://github.com/sebastianvkl/pizero-openclaw) | Sebastianvkl | Openclaw project with Whisplay HAT display and voice control |
 | [pisugar-wx](https://github.com/hemna/pisugar-wx) | Hemna | Weather information display on Whisplay HAT |
+
+### Optional native backlight PWM on the original Whisplay HAT
+
+On a Pi Zero 2 W, low brightness settings can visibly flicker when Python
+handles each GPIO transition. To try a 250 Hz C++ worker with gpiod v2,
+build the library from the repository root on the Pi.
+
+```sh
+g++ -std=c++17 -O2 -pthread -shared -fPIC runtime/native_pwm.cpp -o runtime/libwhisplay_pwm.so
+g++ -std=c++17 -O2 -pthread runtime/tests/test_native_pwm.cpp -o /tmp/test_whisplay_pwm
+/tmp/test_whisplay_pwm
+```
+
+Set `WHISPLAY_NATIVE_PWM=1` in the environment of the process running
+WhisplayBoard and restart that process. For a daemon, set it in the service
+environment. The library must be beside native_pwm.py. The worker uses a
+duplicate of the existing single-line GPIO request and stops toggling at
+constant duty. Timing depends on Linux scheduling. Simple on/off mode and
+RGB are unchanged. Unset the variable to return to Python PWM. Missing
+libraries, unsupported GPIO bindings and initialization failures fall back
+to the existing Python implementation.
